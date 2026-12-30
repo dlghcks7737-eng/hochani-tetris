@@ -294,10 +294,11 @@ $('nameform').onsubmit = e => {
 function launchTetris() {
   $('play').style.display = 'flex';
   // GitHub Pages에 같은 폴더로 index.html/tetris.html이 있을 때 자동 연결
-  $('frame').src = 'tetris.html';
+  $('frame').srcdoc = document.getElementById('tetris-source').value;
 }
 function leaveTetris() {
   askLeave('테트리스를 종료하고 로비로 돌아갈까요?', () => {
+    $('frame').removeAttribute('srcdoc');
     $('frame').src = 'about:blank';
     $('play').style.display = 'none';
     try { name = localStorage.getItem('hochani_player_name') || name; } catch (e) {}
@@ -639,5 +640,1293 @@ for (const c of ['','','#a45aff','','','#64f5e5','#a45aff','#a45aff','','','#64f
   $('blocks').append(i);
 }
 </script>
+<textarea id="tetris-source" hidden aria-hidden="true">&lt;!DOCTYPE html&gt;
+&lt;html lang="ko"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"&gt;
+    &lt;title&gt;HOCHANI TETRIS&lt;/title&gt;
+    &lt;!-- Tailwind CSS CDN --&gt;
+    &lt;script src="https://cdn.tailwindcss.com"&gt;&lt;/script&gt;
+    &lt;!-- FontAwesome 아이콘 --&gt;
+    &lt;link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"&gt;
+    &lt;style&gt;
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&amp;family=Noto+Sans+KR:wght@400;700;900&amp;display=swap');
+        
+        :root {
+            --app-height: 100vh;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle, #121226 0%, #080811 100%);
+            height: var(--app-height);
+            touch-action: manipulation;
+        }
+        
+        .font-retro {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* 커스텀 스크롤바 디자인 */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3730a3;
+            border-radius: 4px;
+        }
+
+        /* 테트리스 블록 네온 클래스 */
+        .block-I { background-color: #00f0f0; box-shadow: 0 0 8px #00f0f0 inset, 0 0 4px #00f0f0; border: 1px solid #ffffff50; }
+        .block-O { background-color: #f0f000; box-shadow: 0 0 8px #f0f000 inset, 0 0 4px #f0f000; border: 1px solid #ffffff50; }
+        .block-T { background-color: #a000f0; box-shadow: 0 0 8px #a000f0 inset, 0 0 4px #a000f0; border: 1px solid #ffffff50; }
+        .block-S { background-color: #00f000; box-shadow: 0 0 8px #00f000 inset, 0 0 4px #00f000; border: 1px solid #ffffff50; }
+        .block-Z { background-color: #f00000; box-shadow: 0 0 8px #f00000 inset, 0 0 4px #f00000; border: 1px solid #ffffff50; }
+        .block-J { background-color: #0000f0; box-shadow: 0 0 8px #0000f0 inset, 0 0 4px #0000f0; border: 1px solid #ffffff50; }
+        .block-L { background-color: #f0a000; box-shadow: 0 0 8px #f0a000 inset, 0 0 4px #f0a000; border: 1px solid #ffffff50; }
+        
+        /* 고스트 블록 (착지 위치 점선 가이드) */
+        .block-ghost {
+            border: 2px dashed rgba(255, 255, 255, 0.4) !important;
+            background-color: rgba(255, 255, 255, 0.08) !important;
+            box-shadow: none !important;
+        }
+
+        .grid-cell {
+            aspect-ratio: 1;
+            transition: background-color 0.03s ease;
+        }
+
+        /* 음노트 애니메이션 */
+        @keyframes musicPulse {
+            0%, 100% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.25); opacity: 1; }
+        }
+        .music-pulse { animation: musicPulse 1.2s infinite ease-in-out; }
+
+        /* 만세 캐릭터 애니메이션 */
+        @keyframes jumpHurrah {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-14px) scale(1.08); }
+        }
+        @keyframes waveLeftArm {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-40deg); }
+        }
+        @keyframes waveRightArm {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(40deg); }
+        }
+        .animate-hurrah-1 { animation: jumpHurrah 0.45s infinite ease-in-out; }
+        .animate-hurrah-2 { animation: jumpHurrah 0.45s infinite ease-in-out 0.15s; }
+        .animate-hurrah-3 { animation: jumpHurrah 0.45s infinite ease-in-out 0.3s; }
+        .animate-arm-left { transform-origin: top right; animation: waveLeftArm 0.45s infinite ease-in-out; }
+        .animate-arm-right { transform-origin: top left; animation: waveRightArm 0.45s infinite ease-in-out; }
+
+        /* 별 폭발 애니메이션 */
+        @keyframes starBurst {
+            0% { transform: scale(0) rotate(0deg); opacity: 0; }
+            50% { transform: scale(1.3) rotate(180deg); opacity: 1; }
+            100% { transform: scale(1) rotate(360deg); opacity: 0.9; }
+        }
+        .animate-star-burst { animation: starBurst 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        /* 로켓 발사 애니메이션 */
+        @keyframes rocketLaunch {
+            0% { transform: translateY(50px) scale(0.6); opacity: 0; }
+            40% { transform: translateY(0px) scale(1.1); opacity: 1; }
+            80% { transform: translateY(-30px) scale(1); opacity: 1; }
+            100% { transform: translateY(-80px) scale(0.8); opacity: 0; }
+        }
+        .animate-rocket-launch { animation: rocketLaunch 1.4s ease-in-out forwards; }
+
+        /* 왕관 드롭 애니메이션 */
+        @keyframes crownDrop {
+            0% { transform: translateY(-60px) scale(0.5) rotate(-15deg); opacity: 0; }
+            60% { transform: translateY(10px) scale(1.15) rotate(5deg); opacity: 1; }
+            100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-crown-drop { animation: crownDrop 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        /* 호치(HOCHI) 마스코트 스타일 */
+        .mascot-bar { display: flex; align-items: center; gap: 10px; background: #111827; border: 1px solid #4338ca; border-radius: 12px; padding: 4px 10px; min-height: 48px; flex-shrink: 0; }
+        .mascot { width: 48px; height: 42px; flex-shrink: 0; overflow: visible; filter: drop-shadow(0 0 5px #22d3ee88); }
+        .mascot .body { fill: #22d3ee; stroke: #a5f3fc; stroke-width: 2; }
+        .mascot .face { fill: #111827; }
+        .mascot .eye { fill: #fff; }
+        .mascot .mouth { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+        .mascot .limb { stroke: #67e8f9; stroke-width: 4; stroke-linecap: round; }
+        .mascot[data-mood=happy] { animation: jumpHurrah .45s 2; }
+        .mascot[data-mood=panic] .body { fill: #fb7185; }
+        .mascot[data-mood=party] .body { fill: #facc15; }
+        .mascot[data-mood=party] { animation: jumpHurrah .45s infinite; }
+        .mascot[data-mood=sad] .body { fill: #64748b; }
+        .mascot[data-mood=idle] .eye { animation: blink 4s infinite; transform-origin: center; transform-box: fill-box; }
+        @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96%, 98% { transform: scaleY(.1); } }
+        @media (prefers-reduced-motion: reduce) { .mascot, .mascot .eye { animation: none !important; } }
+
+        /* 줄 제거(Line Clear) 특수 효과 */
+        .clear-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; border-radius: inherit; }
+        .clear-beam { position: absolute; left: 0; width: 100%; background: linear-gradient(90deg, transparent, #67e8f9, #fff, #67e8f9, transparent); box-shadow: 0 0 16px #22d3ee; animation: clearBeam .42s ease-out both; }
+        .clear-spark { position: absolute; border-radius: 2px; background: var(--spark); box-shadow: 0 0 7px var(--spark); animation: clearSpark .55s ease-out both; }
+        .clear-caption { position: absolute; left: 0; width: 100%; text-align: center; color: #fff; font-weight: 900; font-size: clamp(14px, 4vw, 25px); text-shadow: 0 0 8px #22d3ee, 0 2px 4px #000; animation: clearCaption .75s ease-out both; }
+        @keyframes clearBeam { 0% { opacity: .95; transform: scaleY(1); } 40% { opacity: .85; transform: scaleY(.25); } 100% { opacity: 0; transform: scaleY(.03); } }
+        @keyframes clearSpark { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(.15); } }
+        @keyframes clearCaption { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 20% { opacity: 1; transform: translateY(0) scale(1.08); } 65% { opacity: 1; } 100% { opacity: 0; transform: translateY(-25px) scale(1); } }
+        @media (prefers-reduced-motion: reduce) { .clear-spark { display: none; } .clear-beam, .clear-caption { animation-duration: .15s; } }
+    &lt;/style&gt;
+&lt;/head&gt;
+&lt;body class="w-screen overflow-hidden text-white flex flex-col justify-between p-1.5 sm:p-2 select-none pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]"&gt;
+
+    &lt;!-- 1. 메인 메뉴 화면 (Main Menu Screen) --&gt;
+    &lt;div id="screen-menu" class="relative w-full max-w-sm md:max-w-md mx-auto my-auto flex flex-col items-center justify-center p-4 pt-7 bg-gray-900/80 backdrop-blur-xl border border-indigo-900/80 rounded-3xl shadow-2xl z-30"&gt;
+        &lt;!-- 메인 메뉴 카드 박스 상단 여백에 완전히 분리되어 배치한 FREE GAME 표시 --&gt;
+        &lt;div class="absolute -top-7 left-5 bg-gradient-to-r from-emerald-500/30 to-green-500/30 border border-emerald-400/60 text-emerald-300 text-[10px] font-retro font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow-lg shadow-emerald-950/60 backdrop-blur-md z-40"&gt;
+            &lt;span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"&gt;&lt;/span&gt; FREE GAME
+        &lt;/div&gt;
+
+        &lt;div class="text-center mb-5"&gt;
+            &lt;h1 class="text-3xl md:text-4xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-pink-500 to-yellow-400 font-retro drop-shadow-lg mb-1"&gt;
+                HOCHANI TETRIS
+            &lt;/h1&gt;
+            &lt;p class="text-[10px] md:text-xs text-cyan-300 font-retro tracking-widest"&gt;RETRO ARCADE EXPERIENCE&lt;/p&gt;
+        &lt;/div&gt;
+
+        &lt;!-- 닉네임 입력란 --&gt;
+        &lt;div class="w-full bg-gray-950/80 border border-indigo-800/60 rounded-2xl p-3 mb-4 flex flex-col gap-1.5 shadow-inner"&gt;
+            &lt;label for="player-name-input" class="text-[11px] font-bold text-gray-300 flex items-center gap-1.5"&gt;
+                &lt;i class="fa-solid fa-user-astronaut text-cyan-400"&gt;&lt;/i&gt; 플레이어 이름 (닉네임)
+            &lt;/label&gt;
+            &lt;input id="player-name-input" type="text" maxlength="8" placeholder="이름을 입력하세요" value="" 
+                   class="w-full bg-gray-900 border border-gray-700 focus:border-cyan-400 rounded-xl px-3 py-2 text-sm text-center text-yellow-300 font-retro font-bold outline-none transition"&gt;
+        &lt;/div&gt;
+
+        &lt;div class="mascot-bar w-full mb-3"&gt;
+            &lt;svg class="mascot" data-mood="idle" viewBox="0 0 64 56" aria-hidden="true"&gt;
+                &lt;path class="limb" d="M14 29L5 22M50 29L59 22M23 45L20 52M41 45L44 52"/&gt;
+                &lt;path class="limb" d="M32 10V4"/&gt;
+                &lt;circle cx="32" cy="4" r="3" fill="#facc15"/&gt;
+                &lt;rect class="body" x="12" y="10" width="40" height="36" rx="9"/&gt;
+                &lt;rect class="face" x="17" y="17" width="30" height="21" rx="7"/&gt;
+                &lt;circle class="eye" cx="25" cy="24" r="3"/&gt;
+                &lt;circle class="eye" cx="39" cy="24" r="3"/&gt;
+                &lt;path class="mouth" d="M27 31Q32 36 37 31"/&gt;
+            &lt;/svg&gt;
+            &lt;div class="text-xs text-cyan-200"&gt;안녕! 나는 호치야. 오늘도 최고 기록에 도전하자!&lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;!-- 최고 점수 배지 --&gt;
+        &lt;div class="w-full bg-gray-950/70 border border-gray-800 rounded-2xl p-3 mb-5 flex items-center justify-between px-4 shadow-inner"&gt;
+            &lt;span class="text-xs text-gray-400 font-bold font-retro flex items-center gap-1.5"&gt;
+                &lt;i class="fa-solid fa-trophy text-yellow-400"&gt;&lt;/i&gt; BEST SCORE
+            &lt;/span&gt;
+            &lt;span id="menu-best-score" class="text-lg font-bold font-retro text-yellow-400"&gt;000000&lt;/span&gt;
+        &lt;/div&gt;
+
+        &lt;!-- 메인 메뉴 버튼 목록 --&gt;
+        &lt;div class="w-full flex flex-col gap-2.5"&gt;
+            &lt;button id="btn-start-game" class="w-full py-3 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 active:scale-95 text-white font-bold rounded-2xl shadow-lg shadow-cyan-500/30 transition text-sm flex items-center justify-center gap-2"&gt;
+                &lt;i class="fa-solid fa-play"&gt;&lt;/i&gt; 게임 시작
+            &lt;/button&gt;
+            &lt;button id="btn-show-how" class="w-full py-2.5 bg-gray-800 hover:bg-gray-700 active:scale-95 text-gray-200 font-bold rounded-2xl border border-gray-700 transition text-xs flex items-center justify-center gap-2"&gt;
+                &lt;i class="fa-solid fa-circle-info text-pink-400"&gt;&lt;/i&gt; 게임 방법
+            &lt;/button&gt;
+            &lt;button id="btn-show-rank" class="w-full py-2.5 bg-gray-800 hover:bg-gray-700 active:scale-95 text-gray-200 font-bold rounded-2xl border border-gray-700 transition text-xs flex items-center justify-center gap-2"&gt;
+                &lt;i class="fa-solid fa-ranking-star text-yellow-400"&gt;&lt;/i&gt; 명예의 전당 (실시간 랭킹)
+            &lt;/button&gt;
+        &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;!-- 2. 게임 방법 안내 화면 (How to Play Screen) --&gt;
+    &lt;div id="screen-how" class="w-full max-w-sm md:max-w-md mx-auto my-auto flex flex-col items-center justify-between p-4 bg-gray-900/90 backdrop-blur-xl border border-gray-800 rounded-3xl shadow-2xl z-30 hidden h-[85vh]"&gt;
+        &lt;div class="w-full text-center border-b border-gray-800 pb-2 mb-2"&gt;
+            &lt;h2 class="text-lg font-bold font-retro text-pink-400 flex items-center justify-center gap-2"&gt;
+                &lt;i class="fa-solid fa-gamepad"&gt;&lt;/i&gt; HOW TO PLAY
+            &lt;/h2&gt;
+        &lt;/div&gt;
+
+        &lt;div class="w-full flex-1 overflow-y-auto text-xs text-gray-300 space-y-3 px-1 pr-2"&gt;
+            &lt;!-- 모바일 조작법 --&gt;
+            &lt;div class="bg-gray-950/60 p-3 rounded-2xl border border-gray-800"&gt;
+                &lt;h3 class="font-bold text-cyan-400 mb-1.5 flex items-center gap-1.5"&gt;
+                    &lt;i class="fa-solid fa-mobile-screen"&gt;&lt;/i&gt; 스마트폰 조작법
+                &lt;/h3&gt;
+                &lt;ul class="list-disc list-inside space-y-1 text-gray-300 text-[11px]"&gt;
+                    &lt;li&gt;&lt;strong class="text-white"&gt;하단 가상 버튼&lt;/strong&gt;: 좌/우/하강/회전/즉시낙하&lt;/li&gt;
+                    &lt;li&gt;&lt;strong class="text-white"&gt;화면 드래그&lt;/strong&gt;: 좌우 슬라이드로 이동&lt;/li&gt;
+                    &lt;li&gt;&lt;strong class="text-white"&gt;화면 탭&lt;/strong&gt;: 보드를 누르면 블록 회전&lt;/li&gt;
+                &lt;/ul&gt;
+            &lt;/div&gt;
+
+            &lt;!-- PC 조작법 --&gt;
+            &lt;div class="bg-gray-950/60 p-3 rounded-2xl border border-gray-800"&gt;
+                &lt;h3 class="font-bold text-yellow-400 mb-1.5 flex items-center gap-1.5"&gt;
+                    &lt;i class="fa-solid fa-keyboard"&gt;&lt;/i&gt; PC 키보드 조작법
+                &lt;/h3&gt;
+                &lt;ul class="list-disc list-inside space-y-1 text-gray-300 text-[11px]"&gt;
+                    &lt;li&gt;&lt;strong class="text-white"&gt;← / → 방향키&lt;/strong&gt;: 좌우 이동&lt;/li&gt;
+                    &lt;li&gt;&lt;strong class="text-white"&gt;↑ 방향키&lt;/strong&gt;: 블록 회전&lt;/li&gt;
+                    &lt;li&gt;&lt;strong class="text-white"&gt;↓ 방향키&lt;/strong&gt;: 빠른 하강&lt;/li&gt;
+                    &lt;li&gt;&lt;strong class="text-white"&gt;Spacebar&lt;/strong&gt;: 즉시 낙하 (하드드롭)&lt;/li&gt;
+                    &lt;li&gt;&lt;strong class="text-white"&gt;P / Esc&lt;/strong&gt;: 게임 일시정지&lt;/li&gt;
+                &lt;/ul&gt;
+            &lt;/div&gt;
+
+            &lt;!-- 특별 규칙 --&gt;
+            &lt;div class="bg-gray-950/60 p-3 rounded-2xl border border-gray-800"&gt;
+                &lt;h3 class="font-bold text-pink-400 mb-1.5 flex items-center gap-1.5"&gt;
+                    &lt;i class="fa-solid fa-star"&gt;&lt;/i&gt; 특별 레벨업 규칙
+                &lt;/h3&gt;
+                &lt;p class="text-[11px] leading-relaxed text-gray-300"&gt;
+                    10줄 제거 시 &lt;strong class="text-cyan-300"&gt;LEVEL UP&lt;/strong&gt;이 발동하며, 보드의 모든 블록이 초기화되고 다양하고 신나는 축하 애니메이션이 피어오릅니다!
+                &lt;/p&gt;
+            &lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;button id="btn-how-back" class="w-full mt-3 py-2.5 bg-gray-800 hover:bg-gray-700 active:scale-95 text-white font-bold rounded-2xl border border-gray-700 transition text-xs flex items-center justify-center gap-1.5"&gt;
+            &lt;i class="fa-solid fa-house"&gt;&lt;/i&gt; 메인 메뉴로
+        &lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;!-- 3. 랭킹 명예의 전당 화면 (Leaderboard Screen) --&gt;
+    &lt;div id="screen-rank" class="w-full max-w-sm md:max-w-md mx-auto my-auto flex flex-col items-center justify-between p-4 bg-gray-900/90 backdrop-blur-xl border border-gray-800 rounded-3xl shadow-2xl z-30 hidden h-[82vh]"&gt;
+        &lt;div class="w-full text-center border-b border-gray-800 pb-2 mb-2"&gt;
+            &lt;h2 class="text-lg font-bold font-retro text-yellow-400 flex items-center justify-center gap-2"&gt;
+                &lt;i class="fa-solid fa-trophy"&gt;&lt;/i&gt; HALL OF FAME
+            &lt;/h2&gt;
+            &lt;p class="text-[10px] text-gray-400 font-retro mt-0.5"&gt;REAL-TIME TOP 10 HIGH SCORES&lt;/p&gt;
+        &lt;/div&gt;
+
+        &lt;!-- 랭킹 리스트 --&gt;
+        &lt;div id="rank-list" class="w-full flex-1 flex flex-col gap-1.5 overflow-y-auto px-1 py-1"&gt;
+            &lt;!-- 자바스크립트로 랭킹 기록이 삽입됩니다 --&gt;
+        &lt;/div&gt;
+
+        &lt;div class="w-full flex gap-2 mt-3"&gt;
+            &lt;button id="btn-reset-rank" class="w-1/3 py-2.5 bg-red-900/40 hover:bg-red-800/60 active:scale-95 text-red-300 text-[11px] font-bold rounded-2xl border border-red-800/50 transition flex items-center justify-center gap-1"&gt;
+                &lt;i class="fa-solid fa-trash-can"&gt;&lt;/i&gt; 기록 삭제
+            &lt;/button&gt;
+            &lt;button id="btn-rank-back" class="w-2/3 py-2.5 bg-gray-800 hover:bg-gray-700 active:scale-95 text-white font-bold rounded-2xl border border-gray-700 transition text-xs flex items-center justify-center gap-1.5"&gt;
+                &lt;i class="fa-solid fa-house"&gt;&lt;/i&gt; 메인 메뉴로
+            &lt;/button&gt;
+        &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;!-- 4. 메인 게임 화면 (Game Play Screen) --&gt;
+    &lt;div id="screen-game" class="w-full max-w-sm md:max-w-md mx-auto flex flex-col justify-between h-full hidden"&gt;
+        &lt;!-- 상단 헤더 영역 --&gt;
+        &lt;header class="w-full mx-auto flex items-center justify-between px-1 py-0.5 shrink-0"&gt;
+            &lt;div class="flex items-center gap-1.5"&gt;
+                &lt;button id="btn-game-home" class="px-2 py-1 bg-gray-800/80 hover:bg-gray-700 active:scale-95 rounded-xl text-[10px] font-semibold transition border border-gray-700 text-gray-300 flex items-center gap-1"&gt;
+                    &lt;i class="fa-solid fa-house text-cyan-400"&gt;&lt;/i&gt; 메뉴
+                &lt;/button&gt;
+                &lt;div class="flex flex-col"&gt;
+                    &lt;div class="flex items-center gap-1.5"&gt;
+                        &lt;h1 class="text-xs md:text-sm font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-pink-500 to-yellow-400 font-retro leading-none"&gt;
+                            HOCHANI TETRIS
+                        &lt;/h1&gt;
+                        &lt;!-- 게임 화면 내 박스 테두리를 제거한 텍스트형 FREE GAME --&gt;
+                        &lt;span class="text-emerald-400 text-[9px] font-retro font-bold flex items-center gap-1 leading-none"&gt;
+                            &lt;span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"&gt;&lt;/span&gt;FREE GAME
+                        &lt;/span&gt;
+                    &lt;/div&gt;
+                    &lt;span id="game-player-badge" class="text-[10px] text-yellow-300 font-bold truncate max-w-[80px]"&gt;HOCHANI&lt;/span&gt;
+                &lt;/div&gt;
+            &lt;/div&gt;
+            &lt;div class="flex items-center gap-1.5"&gt;
+                &lt;button id="sound-toggle" class="p-1.5 bg-gray-800/80 hover:bg-gray-700 active:scale-95 rounded-xl text-xs font-semibold transition border border-gray-700 flex items-center gap-1"&gt;
+                    &lt;i id="sound-icon" class="fa-solid fa-volume-high text-cyan-400 text-xs"&gt;&lt;/i&gt;
+                    &lt;span id="sound-text" class="text-[9px] text-gray-300"&gt;BGM ON&lt;/span&gt;
+                &lt;/button&gt;
+                &lt;button id="pause-btn" class="p-1.5 bg-gray-800/80 hover:bg-gray-700 active:scale-95 rounded-xl text-xs font-semibold transition border border-gray-700"&gt;
+                    &lt;i class="fa-solid fa-pause text-yellow-400 text-xs"&gt;&lt;/i&gt;
+                &lt;/button&gt;
+            &lt;/div&gt;
+        &lt;/header&gt;
+
+        &lt;!-- 방문자 카운터 현황판 --&gt;
+        &lt;div id="visitor-counter" class="w-full mx-auto px-2 py-0.5 bg-gray-900/60 border border-gray-800 rounded-lg text-[9px] font-retro text-gray-400 flex items-center justify-between my-0.5"&gt;
+            &lt;div class="flex items-center gap-1"&gt;
+                &lt;i class="fa-solid fa-users text-cyan-400 text-[9px]"&gt;&lt;/i&gt;
+                &lt;span&gt;VISITORS:&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class="flex items-center gap-2"&gt;
+                &lt;span&gt;TODAY &lt;strong id="v-today" class="text-cyan-300 font-bold"&gt;1&lt;/strong&gt;&lt;/span&gt;
+                &lt;span class="text-gray-600"&gt;|&lt;/span&gt;
+                &lt;span&gt;TOTAL &lt;strong id="v-total" class="text-yellow-400 font-bold"&gt;128&lt;/strong&gt;&lt;/span&gt;
+            &lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;!-- 게임 대시보드 (점수, 레벨, 라인, 다음 블록) --&gt;
+        &lt;div class="w-full grid grid-cols-4 gap-1 px-0.5 shrink-0 my-0.5"&gt;
+            &lt;div class="bg-gray-900/80 border border-gray-800 rounded-xl p-1 text-center flex flex-col justify-center"&gt;
+                &lt;div class="text-[8px] text-gray-400 font-retro font-bold"&gt;SCORE&lt;/div&gt;
+                &lt;div id="score" class="text-xs md:text-sm font-bold font-retro text-yellow-400 truncate"&gt;000000&lt;/div&gt;
+            &lt;/div&gt;
+            &lt;div class="bg-gray-900/80 border border-gray-800 rounded-xl p-1 text-center flex flex-col justify-center"&gt;
+                &lt;div class="text-[8px] text-gray-400 font-retro font-bold"&gt;LEVEL&lt;/div&gt;
+                &lt;div id="level" class="text-xs md:text-sm font-bold font-retro text-cyan-400"&gt;1&lt;/div&gt;
+            &lt;/div&gt;
+            &lt;div class="bg-gray-900/80 border border-gray-800 rounded-xl p-1 text-center flex flex-col justify-center"&gt;
+                &lt;div class="text-[8px] text-gray-400 font-retro font-bold"&gt;LINES&lt;/div&gt;
+                &lt;div id="lines" class="text-xs md:text-sm font-bold font-retro text-pink-500"&gt;0&lt;/div&gt;
+            &lt;/div&gt;
+            &lt;div class="bg-gray-900/80 border border-gray-800 rounded-xl p-1 flex flex-col items-center justify-center"&gt;
+                &lt;div class="text-[8px] text-gray-400 font-retro font-bold mb-0.5"&gt;NEXT&lt;/div&gt;
+                &lt;div id="next-preview" class="grid grid-cols-4 gap-[1px] w-7 h-7"&gt;&lt;/div&gt;
+            &lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;div class="mascot-bar" id="mascot-bar"&gt;
+            &lt;svg class="mascot" data-mood="idle" viewBox="0 0 64 56" aria-hidden="true"&gt;
+                &lt;path class="limb" d="M14 29L5 22M50 29L59 22M23 45L20 52M41 45L44 52"/&gt;
+                &lt;path class="limb" d="M32 10V4"/&gt;
+                &lt;circle cx="32" cy="4" r="3" fill="#facc15"/&gt;
+                &lt;rect class="body" x="12" y="10" width="40" height="36" rx="9"/&gt;
+                &lt;rect class="face" x="17" y="17" width="30" height="21" rx="7"/&gt;
+                &lt;circle class="eye" cx="25" cy="24" r="3"/&gt;
+                &lt;circle class="eye" cx="39" cy="24" r="3"/&gt;
+                &lt;path class="mouth" d="M27 31Q32 36 37 31"/&gt;
+            &lt;/svg&gt;
+            &lt;div class="min-w-0"&gt;
+                &lt;div class="text-[9px] font-bold text-cyan-300"&gt;HOCHI · 블록 탐험대&lt;/div&gt;
+                &lt;div id="mascot-message" class="text-[11px] text-white" aria-live="polite"&gt;함께 블록을 쌓아보자!&lt;/div&gt;
+            &lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;!-- 메인 테트리스 보드 --&gt;
+        &lt;main class="flex-1 min-h-0 w-full flex items-center justify-center py-1 overflow-hidden"&gt;
+            &lt;div class="board-container relative h-full max-h-full bg-gray-950/90 border-2 md:border-4 border-indigo-900/80 rounded-2xl p-1 shadow-2xl shadow-indigo-950/50 flex items-center justify-center"&gt;
+                &lt;div id="board" class="w-full h-full grid grid-cols-10 grid-rows-20 gap-[1px] bg-gray-900/40 rounded-lg overflow-hidden"&gt;
+                &lt;/div&gt;
+
+                &lt;div id="clear-fx" class="clear-fx" aria-hidden="true"&gt;&lt;/div&gt;
+
+                &lt;!-- 레벨 업 축하 연출 오버레이 --&gt;
+                &lt;div id="level-up-overlay" class="absolute inset-0 bg-black/80 flex flex-col items-center justify-center rounded-xl p-3 text-center transition-all duration-300 z-20 hidden backdrop-blur-sm"&gt;
+                    &lt;div id="lvl-anim-container" class="mb-2 flex items-center justify-center min-h-[70px]"&gt;&lt;/div&gt;
+                    &lt;h2 class="text-xl md:text-2xl font-black font-retro tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-pink-400 to-cyan-300 animate-pulse"&gt;
+                        LEVEL UP!
+                    &lt;/h2&gt;
+                    &lt;p id="level-up-msg" class="text-xs font-bold text-yellow-300 mt-1"&gt;LEVEL 2 REACHED&lt;/p&gt;
+                    &lt;p class="text-[10px] text-cyan-300 font-semibold mt-0.5"&gt;BOARD CLEARED!&lt;/p&gt;
+                &lt;/div&gt;
+
+                &lt;!-- 게임 시작/일시정지/게임오버 오버레이 --&gt;
+                &lt;div id="overlay" class="absolute inset-0 bg-black/90 flex flex-col items-center justify-center rounded-xl p-4 text-center transition-all duration-300 z-10"&gt;
+                    &lt;h2 id="overlay-title" class="text-2xl md:text-3xl font-black font-retro tracking-widest text-pink-500 mb-2"&gt;READY?&lt;/h2&gt;
+                    &lt;p id="overlay-msg" class="text-xs text-gray-300 mb-4"&gt;신나는 8비트 음악과 함께 시작하세요!&lt;/p&gt;
+                    &lt;div class="flex flex-col gap-2 w-full max-w-[200px]"&gt;
+                        &lt;button id="start-btn" class="px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-cyan-500/30 transition text-sm flex items-center justify-center gap-2"&gt;
+                            &lt;i class="fa-solid fa-play"&gt;&lt;/i&gt; 게임 시작
+                        &lt;/button&gt;
+                        &lt;button id="overlay-menu-btn" class="px-5 py-2 bg-gray-800 hover:bg-gray-700 active:scale-95 text-gray-300 font-semibold rounded-xl transition text-xs flex items-center justify-center gap-1.5 border border-gray-700"&gt;
+                            &lt;i class="fa-solid fa-house"&gt;&lt;/i&gt; 메인 메뉴로
+                        &lt;/button&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+            &lt;/div&gt;
+        &lt;/main&gt;
+
+        &lt;!-- 모바일 게임패드 컨트롤러 --&gt;
+        &lt;footer class="w-full max-w-sm md:max-w-md mx-auto py-0.5 px-1 shrink-0 z-10"&gt;
+            &lt;div class="grid grid-cols-5 gap-1 bg-gray-900/60 backdrop-blur-md p-1.5 rounded-2xl border border-gray-800/80"&gt;
+                &lt;button id="ctrl-left" class="h-10 md:h-11 bg-gray-800/90 active:bg-cyan-600 rounded-xl flex items-center justify-center text-base active:scale-95 transition border border-gray-700/60 text-cyan-300"&gt;
+                    &lt;i class="fa-solid fa-arrow-left"&gt;&lt;/i&gt;
+                &lt;/button&gt;
+                &lt;button id="ctrl-down" class="h-10 md:h-11 bg-gray-800/90 active:bg-cyan-600 rounded-xl flex items-center justify-center text-base active:scale-95 transition border border-gray-700/60 text-cyan-300"&gt;
+                    &lt;i class="fa-solid fa-arrow-down"&gt;&lt;/i&gt;
+                &lt;/button&gt;
+                &lt;button id="ctrl-right" class="h-10 md:h-11 bg-gray-800/90 active:bg-cyan-600 rounded-xl flex items-center justify-center text-base active:scale-95 transition border border-gray-700/60 text-cyan-300"&gt;
+                    &lt;i class="fa-solid fa-arrow-right"&gt;&lt;/i&gt;
+                &lt;/button&gt;
+                &lt;button id="ctrl-rotate" class="h-10 md:h-11 bg-gray-800/90 active:bg-pink-600 rounded-xl flex items-center justify-center text-base active:scale-95 transition border border-gray-700/60 text-pink-400"&gt;
+                    &lt;i class="fa-solid fa-rotate"&gt;&lt;/i&gt;
+                &lt;/button&gt;
+                &lt;button id="ctrl-drop" class="h-10 md:h-11 bg-gradient-to-r from-pink-600 to-purple-600 active:from-pink-500 active:to-purple-500 rounded-xl flex items-center justify-center text-base active:scale-95 transition text-white shadow-md shadow-pink-600/30"&gt;
+                    &lt;i class="fa-solid fa-angles-down"&gt;&lt;/i&gt;
+                &lt;/button&gt;
+            &lt;/div&gt;
+        &lt;/footer&gt;
+    &lt;/div&gt;
+
+    &lt;script&gt;
+        // --- 1. 모바일 화면 높이 보정 ---
+        function updateCustomVh() {
+            const vh = window.innerHeight;
+            document.documentElement.style.setProperty('--app-height', `${vh}px`);
+        }
+        window.addEventListener('resize', updateCustomVh);
+        window.addEventListener('orientationchange', updateCustomVh);
+        updateCustomVh();
+
+        // --- 2. 전역 설정 및 변수 선언 ---
+        const COLS = 10;
+        const ROWS = 20;
+        
+        let boardState = [];
+        let score = 0;
+        let lines = 0;
+        let level = 1;
+        let isGameOver = false;
+        let isPaused = false;
+        let gameStarted = false;
+        let soundEnabled = true;
+        let playerName = "HOCHANI";
+
+        let dropCounter = 0;
+        let dropInterval = 1000;
+        let lastTime = 0;
+        let frameId = null;
+        function stopLoop() { if (frameId !== null) cancelAnimationFrame(frameId); frameId = null; }
+        function queueFrame() { stopLoop(); frameId = requestAnimationFrame(update); }
+
+        const COLORS = {
+            1: 'block-I',
+            2: 'block-O',
+            3: 'block-T',
+            4: 'block-S',
+            5: 'block-Z',
+            6: 'block-J',
+            7: 'block-L'
+        };
+
+        const TETROMINOS = {
+            1: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+            2: [[2,2],[2,2]],
+            3: [[0,3,0],[3,3,3],[0,0,0]],
+            4: [[0,4,4],[4,4,0],[0,0,0]],
+            5: [[5,5,0],[0,5,5],[0,0,0]],
+            6: [[6,0,0],[6,6,6],[0,0,0]],
+            7: [[0,0,7],[7,7,7],[0,0,0]]
+        };
+
+        const player = {
+            pos: { x: 0, y: 0 },
+            matrix: null,
+            typeId: 0
+        };
+
+        let nextMatrix = null;
+        let nextTypeId = 0;
+
+        // --- 3. Web Audio API 사운드 및 BGM 엔진 ---
+        let audioCtx = null;
+        try {
+            const Audio = window.AudioContext || window.webkitAudioContext;
+            if (Audio) audioCtx = new Audio();
+        } catch (_) {}
+
+        const memoryStore = {};
+        const storage = {
+            getItem(k) { try { return localStorage.getItem(k) ?? memoryStore[k] ?? null; } catch (_) { return memoryStore[k] ?? null; } },
+            setItem(k, v) { memoryStore[k] = String(v); try { localStorage.setItem(k, v); } catch (_) {} },
+            removeItem(k) { delete memoryStore[k]; try { localStorage.removeItem(k); } catch (_) {} }
+        };
+
+        let bgmIntervalId = null;
+        let bgmStep = 0;
+
+        const originalMelody = [
+            { note: 329.63, duration: 0.25 }, { note: 246.94, duration: 0.25 }, { note: 261.63, duration: 0.25 }, { note: 293.66, duration: 0.25 },
+            { note: 261.63, duration: 0.25 }, { note: 246.94, duration: 0.25 }, { note: 220.00, duration: 0.50 }, { note: 220.00, duration: 0.25 },
+            { note: 261.63, duration: 0.25 }, { note: 329.63, duration: 0.25 }, { note: 293.66, duration: 0.25 }, { note: 261.63, duration: 0.25 },
+            { note: 246.94, duration: 0.50 }, { note: 261.63, duration: 0.25 }, { note: 293.66, duration: 0.25 }, { note: 329.63, duration: 0.50 }
+        ];
+
+        function playTone(freq, duration, type = 'square', gainVal = 0.08) {
+            if (!soundEnabled || !freq) return;
+            try {
+                if (audioCtx &amp;&amp; audioCtx.state === 'suspended') audioCtx.resume().catch(() =&gt; {});
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                
+                gain.gain.setValueAtTime(gainVal, now);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start(now);
+                osc.stop(now + duration);
+            } catch (e) {}
+        }
+
+        function startBGM() {
+            if (bgmIntervalId || !soundEnabled) return;
+            bgmStep = 0;
+            bgmIntervalId = setInterval(() =&gt; {
+                if (!gameStarted || isPaused || isGameOver || !soundEnabled) return;
+                const item = originalMelody[bgmStep % originalMelody.length];
+                playTone(item.note, item.duration, 'square', 0.05);
+                bgmStep++;
+            }, 260);
+        }
+
+        function stopBGM() {
+            if (bgmIntervalId) {
+                clearInterval(bgmIntervalId);
+                bgmIntervalId = null;
+            }
+        }
+
+        const soundEffects = {
+            move: () =&gt; playTone(200, 0.06, 'square', 0.1),
+            rotate: () =&gt; playTone(400, 0.08, 'triangle', 0.12),
+            clear: () =&gt; {
+                [300, 450, 600, 800].forEach((f, i) =&gt; setTimeout(() =&gt; playTone(f, 0.1, 'sine', 0.15), i * 50));
+            },
+            drop: () =&gt; playTone(100, 0.1, 'sawtooth', 0.15),
+            levelUp: () =&gt; {
+                [523, 659, 783, 1046].forEach((f, i) =&gt; setTimeout(() =&gt; playTone(f, 0.15, 'triangle', 0.2), i * 80));
+            },
+            gameOver: () =&gt; {
+                [200, 180, 160, 130].forEach((f, i) =&gt; setTimeout(() =&gt; playTone(f, 0.2, 'sawtooth', 0.18), i * 100));
+            }
+        };
+
+        // --- 4. DOM 캐싱 및 UI 초기화 ---
+        const screens = {
+            menu: document.getElementById('screen-menu'),
+            how: document.getElementById('screen-how'),
+            rank: document.getElementById('screen-rank'),
+            game: document.getElementById('screen-game')
+        };
+
+        const boardEl = document.getElementById('board');
+        const nextPreviewEl = document.getElementById('next-preview');
+        const overlayEl = document.getElementById('overlay');
+        const overlayTitleEl = document.getElementById('overlay-title');
+        const overlayMsgEl = document.getElementById('overlay-msg');
+        const startBtn = document.getElementById('start-btn');
+        const scoreEl = document.getElementById('score');
+        const linesEl = document.getElementById('lines');
+        const levelEl = document.getElementById('level');
+        const playerNameInput = document.getElementById('player-name-input');
+        const gamePlayerBadge = document.getElementById('game-player-badge');
+
+        const cells = [];
+        for (let i = 0; i &lt; ROWS * COLS; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'grid-cell bg-gray-900/40 border border-gray-800/20 rounded-sm';
+            boardEl.appendChild(cell);
+            cells.push(cell);
+        }
+
+        const previewCells = [];
+        for (let i = 0; i &lt; 16; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'grid-cell bg-transparent';
+            nextPreviewEl.appendChild(cell);
+            previewCells.push(cell);
+        }
+
+        // --- 5. 화면 스위처 &amp; 랭킹 시스템 ---
+        function showScreen(screenName) {
+            if (screenName !== "game") {
+                gameStarted = false; isPaused = false; stopLoop(); stopBGM();
+                document.getElementById("clear-fx").replaceChildren();
+            }
+            Object.keys(screens).forEach(key =&gt; {
+                if (key === screenName) {
+                    screens[key].classList.remove('hidden');
+                } else {
+                    screens[key].classList.add('hidden');
+                }
+            });
+
+            if (screenName === 'menu') {
+                updateBestScoreMenuUI();
+            } else if (screenName === 'rank') {
+                updateRankListUI();
+            }
+        }
+
+        function getHighScores() {
+            const scores = storage.getItem('hochani_tetris_scores_v2');
+            if (scores) { try { const parsed = JSON.parse(scores); if (Array.isArray(parsed)) return parsed.filter(v =&gt; v &amp;&amp; typeof v.score === "number"); } catch (_) {} }
+            return [
+                { name: 'HOCHANI', score: 12500, level: 5, date: '7월 31일' },
+                { name: 'RETRO_KING', score: 8400, level: 4, date: '7월 30일' },
+                { name: 'TETRIS_MASTER', score: 5200, level: 3, date: '7월 29일' }
+            ];
+        }
+
+        function saveHighScore(newScore, levelReached) {
+            if (newScore &lt;= 0) return;
+            let scores = getHighScores();
+            const dateStr = new Date().toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
+            
+            scores.push({
+                name: playerName,
+                score: newScore,
+                level: levelReached,
+                date: dateStr
+            });
+
+            scores.sort((a, b) =&gt; b.score - a.score);
+            scores = scores.slice(0, 10);
+
+            storage.setItem('hochani_tetris_scores_v2', JSON.stringify(scores));
+            updateBestScoreMenuUI();
+        }
+
+        function updateBestScoreMenuUI() {
+            const scores = getHighScores();
+            const bestScoreEl = document.getElementById('menu-best-score');
+            if (bestScoreEl) {
+                const topScore = scores.length &gt; 0 ? scores[0].score : 0;
+                bestScoreEl.textContent = String(topScore).padStart(6, '0');
+            }
+        }
+
+        function updateRankListUI() {
+            const rankListEl = document.getElementById('rank-list');
+            if (!rankListEl) return;
+            
+            const scores = getHighScores();
+            rankListEl.innerHTML = '';
+
+            if (scores.length === 0) {
+                rankListEl.innerHTML = `
+                    &lt;div class="text-center text-gray-500 my-auto py-8 text-xs font-semibold"&gt;
+                        등록된 기록이 없습니다.&lt;br&gt;첫 번째 랭커가 되어보세요!
+                    &lt;/div&gt;
+                `;
+                return;
+            }
+
+            const rankBadges = ['🥇', '🥈', '🥉', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+            const rankColors = ['text-yellow-400', 'text-gray-300', 'text-amber-600', 'text-cyan-400'];
+
+            scores.forEach((item, idx) =&gt; {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-gray-950/80 border border-gray-800/80 rounded-2xl p-2 px-3 text-xs';
+                row.innerHTML = `
+                    &lt;div class="flex items-center gap-2.5"&gt;
+                        &lt;span class="font-bold font-retro text-xs ${rankColors[idx] || 'text-gray-400'}"&gt;${rankBadges[idx]}&lt;/span&gt;
+                        &lt;div class="flex flex-col"&gt;
+                            &lt;span class="font-bold text-gray-200 text-xs"&gt;${item.name || 'ANONYMOUS'}&lt;/span&gt;
+                            &lt;span class="text-[9px] text-gray-400"&gt;LV.${item.level} • ${item.date}&lt;/span&gt;
+                        &lt;/div&gt;
+                    &lt;/div&gt;
+                    &lt;span class="font-bold font-retro text-yellow-400 text-sm"&gt;${String(item.score).padStart(6, '0')} P&lt;/span&gt;
+                `;
+                rankListEl.appendChild(row);
+            });
+        }
+
+        // --- 호치 마스코트 반응 로직 ---
+        let mascotTimer = null;
+        let combo = 0;
+        let dangerShown = false;
+
+        function mascotReact(mood, message, duration = 2200) {
+            const mascot = document.querySelector('#mascot-bar .mascot');
+            const label = document.getElementById('mascot-message');
+            if (!mascot || !label) return;
+            clearTimeout(mascotTimer);
+            mascot.dataset.mood = mood;
+            mascot.querySelector('.mouth').setAttribute('d', mood === 'sad' ? 'M27 34Q32 28 37 34' : mood === 'panic' ? 'M30 30Q32 27 34 30Q32 36 30 30' : 'M27 31Q32 36 37 31');
+            label.textContent = message;
+            if (duration) mascotTimer = setTimeout(() =&gt; mascotReact('idle', '다음 블록도 부탁해!', 0), duration);
+        }
+
+        function mascotAfterLock(cleared) {
+            combo = cleared ? combo + 1 : 0;
+            if (cleared) {
+                const messages = ['', '좋았어! 한 줄 성공!', '더블! 환상의 호흡!', '트리플! 대단해!', '테트리스! 호치가 춤춘다!'];
+                mascotReact(cleared === 4 ? 'party' : 'happy', (messages[cleared] || '멋진 플레이!') + (combo &gt; 1 ? ` ${combo} COMBO!` : ''));
+            } else if (boardState.slice(0, 5).some(row =&gt; row.some(Boolean))) {
+                if (!dangerShown) mascotReact('panic', '앗! 천장에 가까워졌어!');
+                dangerShown = true;
+            } else {
+                dangerShown = false;
+            }
+        }
+
+        // --- 6. 테트리스 게임 코어 로직 ---
+        function createMatrix(w, h) {
+            const matrix = [];
+            while (h--) matrix.push(new Array(w).fill(0));
+            return matrix;
+        }
+
+        function createPiece(type) {
+            return TETROMINOS[type].map(row =&gt; [...row]);
+        }
+
+
+        function playerReset() {
+            if (nextTypeId === 0) {
+                player.typeId = Math.floor(Math.random() * 7) + 1;
+                player.matrix = createPiece(player.typeId);
+                nextTypeId = Math.floor(Math.random() * 7) + 1;
+                nextMatrix = createPiece(nextTypeId);
+            } else {
+                player.typeId = nextTypeId;
+                player.matrix = nextMatrix;
+                nextTypeId = Math.floor(Math.random() * 7) + 1;
+                nextMatrix = createPiece(nextTypeId);
+            }
+
+            player.pos.y = 0;
+            player.pos.x = Math.floor((COLS - player.matrix[0].length) / 2);
+
+            if (collide(boardState, player)) {
+                triggerGameOver();
+            }
+
+            drawNext();
+        }
+
+        function collide(arena, player) {
+            const m = player.matrix;
+            const o = player.pos;
+            for (let y = 0; y &lt; m.length; ++y) {
+                for (let x = 0; x &lt; m[y].length; ++x) {
+                    if (m[y][x] !== 0 &amp;&amp;
+                        (arena[y + o.y] === undefined ||
+                         arena[y + o.y][x + o.x] === undefined ||
+                         arena[y + o.y][x + o.x] !== 0)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function getGhostPosition() {
+            if (!player.matrix) return null;
+            const ghost = {
+                pos: { x: player.pos.x, y: player.pos.y },
+                matrix: player.matrix
+            };
+            while (!collide(boardState, ghost)) {
+                ghost.pos.y++;
+            }
+            ghost.pos.y--;
+            return ghost.pos;
+        }
+
+        function merge(arena, player) {
+            player.matrix.forEach((row, y) =&gt; {
+                row.forEach((value, x) =&gt; {
+                    if (value !== 0) {
+                        arena[y + player.pos.y][x + player.pos.x] = value;
+                    }
+                });
+            });
+        }
+
+        function draw() {
+            for (let i = 0; i &lt; cells.length; i++) {
+                cells[i].className = 'grid-cell bg-gray-900/40 border border-gray-800/20 rounded-sm';
+            }
+
+            boardState.forEach((row, y) =&gt; {
+                row.forEach((value, x) =&gt; {
+                    if (value !== 0) {
+                        const cellIndex = y * COLS + x;
+                        if (cells[cellIndex]) {
+                            cells[cellIndex].className = `grid-cell ${COLORS[value]} rounded-sm`;
+                        }
+                    }
+                });
+            });
+
+            if (player &amp;&amp; player.matrix &amp;&amp; gameStarted &amp;&amp; !isGameOver &amp;&amp; !isPaused) {
+                const ghostPos = getGhostPosition();
+                if (ghostPos) {
+                    player.matrix.forEach((row, y) =&gt; {
+                        row.forEach((value, x) =&gt; {
+                            if (value !== 0) {
+                                const targetY = y + ghostPos.y;
+                                const targetX = x + ghostPos.x;
+                                if (targetY &gt;= 0 &amp;&amp; targetY &lt; ROWS &amp;&amp; targetX &gt;= 0 &amp;&amp; targetX &lt; COLS) {
+                                    const cellIndex = targetY * COLS + targetX;
+                                    if (cells[cellIndex] &amp;&amp; boardState[targetY][targetX] === 0) {
+                                        cells[cellIndex].className = `grid-cell block-ghost rounded-sm`;
+                                    }
+                                }
+                            }
+                        });
+                    });
+                }
+
+                player.matrix.forEach((row, y) =&gt; {
+                    row.forEach((value, x) =&gt; {
+                        if (value !== 0) {
+                            const targetY = y + player.pos.y;
+                            const targetX = x + player.pos.x;
+                            if (targetY &gt;= 0 &amp;&amp; targetY &lt; ROWS &amp;&amp; targetX &gt;= 0 &amp;&amp; targetX &lt; COLS) {
+                                const cellIndex = targetY * COLS + targetX;
+                                if (cells[cellIndex]) {
+                                    cells[cellIndex].className = `grid-cell ${COLORS[value]} rounded-sm`;
+                                }
+                            }
+                        }
+                    });
+                });
+            }
+        }
+
+        function drawNext() {
+            previewCells.forEach(cell =&gt; cell.className = 'grid-cell bg-transparent');
+            if (!nextMatrix) return;
+
+            const size = nextMatrix.length;
+            const offsetX = Math.floor((4 - size) / 2);
+            const offsetY = Math.floor((4 - size) / 2);
+
+            nextMatrix.forEach((row, y) =&gt; {
+                row.forEach((value, x) =&gt; {
+                    if (value !== 0) {
+                        const cellIndex = (y + offsetY) * 4 + (x + offsetX);
+                        if (previewCells[cellIndex]) {
+                            previewCells[cellIndex].className = `grid-cell ${COLORS[value]} rounded-sm`;
+                        }
+                    }
+                });
+            });
+        }
+
+        function playerMove(dir) {
+            player.pos.x += dir;
+            if (collide(boardState, player)) {
+                player.pos.x -= dir;
+            } else {
+                soundEffects.move();
+            }
+        }
+
+        function playerRotate() {
+            const pos = player.pos.x;
+            let offset = 1;
+            rotateMatrix(player.matrix);
+            
+            while (collide(boardState, player)) {
+                player.pos.x += offset;
+                offset = -(offset + (offset &gt; 0 ? 1 : -1));
+                if (Math.abs(offset) &gt; player.matrix[0].length) {
+                    rotateMatrix(player.matrix, -1);
+                    player.pos.x = pos;
+                    return;
+                }
+            }
+            soundEffects.rotate();
+        }
+
+        function rotateMatrix(matrix, dir = 1) {
+            for (let y = 0; y &lt; matrix.length; ++y) {
+                for (let x = 0; x &lt; y; ++x) {
+                    [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]];
+                }
+            }
+            if (dir &gt; 0) matrix.forEach(row =&gt; row.reverse());
+            else matrix.reverse();
+        }
+
+        function playerDrop() {
+            player.pos.y++;
+            if (collide(boardState, player)) {
+                player.pos.y--;
+                merge(boardState, player);
+                arenaSweep();
+                playerReset();
+                updateUI();
+                soundEffects.drop();
+            }
+            dropCounter = 0;
+        }
+
+        function playerHardDrop() {
+            while (!collide(boardState, player)) {
+                player.pos.y++;
+            }
+            player.pos.y--;
+            merge(boardState, player);
+            arenaSweep();
+            playerReset();
+            updateUI();
+            soundEffects.drop();
+            dropCounter = 0;
+        }
+
+        function showClearFX(rows) {
+            if (!rows.length) return;
+            const layer = document.getElementById('clear-fx');
+            if (!layer) return;
+            const origin = layer.getBoundingClientRect();
+            if (!origin.width || !origin.height) return;
+            const colors = ['#67e8f9', '#fde047', '#c084fc', '#4ade80', '#fb7185', '#60a5fa', '#fb923c'];
+            const add = (className, styles, text) =&gt; {
+                const el = document.createElement('div');
+                el.className = className;
+                Object.entries(styles).forEach(([k, v]) =&gt; el.style.setProperty(k, v));
+                if (text) el.textContent = text;
+                layer.appendChild(el);
+                setTimeout(() =&gt; el.remove(), 850);
+            };
+            rows.forEach(({ y, values }) =&gt; {
+                const first = cells[y * COLS].getBoundingClientRect();
+                const last = cells[y * COLS + COLS - 1].getBoundingClientRect();
+                const cy = first.top - origin.top + first.height / 2;
+                add('clear-beam', { 'top': `${first.top - origin.top}px`, 'left': `${first.left - origin.left}px`, 'width': `${last.right - first.left}px`, 'height': `${first.height}px` });
+                values.forEach((value, x) =&gt; {
+                    const rect = cells[y * COLS + x].getBoundingClientRect();
+                    for (let i = 0; i &lt; (rows.length === 4 ? 3 : 2); i++) {
+                        const size = Math.max(3, rect.width * .24);
+                        add('clear-spark', { 'left': `${rect.left - origin.left + rect.width / 2}px`, 'top': `${cy}px`, 'width': `${size}px`, 'height': `${size}px`, '--spark': colors[value - 1] || '#fff', '--dx': `${(Math.random() - .5) * 110}px`, '--dy': `${-15 - Math.random() * 65}px`, '--rot': `${Math.random() * 360}deg` });
+                    }
+                });
+            });
+            const mid = rows.reduce((sum, r) =&gt; sum + r.y, 0) / rows.length;
+            add('clear-caption', { 'top': `${Math.max(5, Math.min(85, mid / ROWS * 100 - 8))}%` }, ['', 'SINGLE!', 'DOUBLE!', 'TRIPLE!', 'TETRIS!'][rows.length] || `${rows.length} LINES!`);
+        }
+
+        function arenaSweep() {
+            showClearFX(boardState.map((values, y) =&gt; ({ y, values: [...values] })).filter(r =&gt; r.values.every(v =&gt; v !== 0)));
+            let rowCount = 1;
+            let clearedInThisTurn = 0;
+
+            outer: for (let y = boardState.length - 1; y &gt;= 0; --y) {
+                for (let x = 0; x &lt; boardState[y].length; ++x) {
+                    if (boardState[y][x] === 0) continue outer;
+                }
+
+                const row = boardState.splice(y, 1)[0].fill(0);
+                boardState.unshift(row);
+                ++y;
+
+                score += rowCount * 100;
+                rowCount *= 2;
+                lines++;
+                clearedInThisTurn++;
+
+                soundEffects.clear();
+            }
+
+            mascotAfterLock(clearedInThisTurn);
+
+            // 10줄 단위 레벨 업 및 보드 완전 초기화
+            const newLevel = Math.floor(lines / 10) + 1;
+            if (newLevel &gt; level) {
+                level = newLevel;
+                // 기존 레벨당 120ms 차감 -&gt; 40ms 차감으로 완만하게 조정
+                dropInterval = Math.max(150, 1000 - (level - 1) * 40);
+                
+                // 보드 모든 블록 삭제
+                boardState = createMatrix(COLS, ROWS);
+                
+                triggerLevelUpAnimation(level);
+            }
+        }
+
+        // --- 7. 레벨업 4종 애니메이션 연출 ---
+        function triggerLevelUpAnimation(lvl) {
+            mascotReact("party", `레벨 ${lvl}! 호치 파워 충전 완료!`);
+            soundEffects.levelUp();
+            const lvlOverlay = document.getElementById('level-up-overlay');
+            const lvlMsg = document.getElementById('level-up-msg');
+            const container = document.getElementById('lvl-anim-container');
+
+            lvlMsg.textContent = `LEVEL ${lvl} REACHED!`;
+            container.innerHTML = '';
+
+            const animType = lvl % 4; // 4가지 연출 번갈아 출력
+
+            if (animType === 0) { // 만세 캐릭터 3인방
+                container.innerHTML = `
+                    &lt;div class="flex gap-3 items-end"&gt;
+                        &lt;div class="animate-hurrah-1 flex flex-col items-center"&gt;
+                            &lt;div class="w-6 h-6 rounded-full bg-pink-500 border-2 border-white flex items-center justify-center text-[10px]"&gt;😆&lt;/div&gt;
+                            &lt;div class="w-4 h-6 bg-pink-600 rounded-t-md relative flex justify-between"&gt;
+                                &lt;div class="w-1.5 h-4 bg-pink-400 animate-arm-left rounded-full"&gt;&lt;/div&gt;
+                                &lt;div class="w-1.5 h-4 bg-pink-400 animate-arm-right rounded-full"&gt;&lt;/div&gt;
+                            &lt;/div&gt;
+                        &lt;/div&gt;
+                        &lt;div class="animate-hurrah-2 flex flex-col items-center"&gt;
+                            &lt;div class="w-8 h-8 rounded-full bg-yellow-400 border-2 border-white flex items-center justify-center text-xs"&gt;🥳&lt;/div&gt;
+                            &lt;div class="w-5 h-8 bg-yellow-500 rounded-t-md relative flex justify-between"&gt;
+                                &lt;div class="w-2 h-5 bg-yellow-300 animate-arm-left rounded-full"&gt;&lt;/div&gt;
+                                &lt;div class="w-2 h-5 bg-yellow-300 animate-arm-right rounded-full"&gt;&lt;/div&gt;
+                            &lt;/div&gt;
+                        &lt;/div&gt;
+                        &lt;div class="animate-hurrah-3 flex flex-col items-center"&gt;
+                            &lt;div class="w-6 h-6 rounded-full bg-cyan-400 border-2 border-white flex items-center justify-center text-[10px]"&gt;😃&lt;/div&gt;
+                            &lt;div class="w-4 h-6 bg-cyan-500 rounded-t-md relative flex justify-between"&gt;
+                                &lt;div class="w-1.5 h-4 bg-cyan-300 animate-arm-left rounded-full"&gt;&lt;/div&gt;
+                                &lt;div class="w-1.5 h-4 bg-cyan-300 animate-arm-right rounded-full"&gt;&lt;/div&gt;
+                            &lt;/div&gt;
+                        &lt;/div&gt;
+                    &lt;/div&gt;
+                `;
+            } else if (animType === 1) { // 별 폭발
+                container.innerHTML = `
+                    &lt;div class="text-5xl text-yellow-400 animate-star-burst drop-shadow-[0_0_15px_rgba(250,204,21,0.8)]"&gt;
+                        &lt;i class="fa-solid fa-star"&gt;&lt;/i&gt;
+                    &lt;/div&gt;
+                `;
+            } else if (animType === 2) { // 로켓 발사
+                container.innerHTML = `
+                    &lt;div class="text-5xl text-pink-500 animate-rocket-launch drop-shadow-[0_0_15px_rgba(236,72,153,0.8)]"&gt;
+                        &lt;i class="fa-solid fa-rocket"&gt;&lt;/i&gt;
+                    &lt;/div&gt;
+                `;
+            } else { // 왕관 드롭
+                container.innerHTML = `
+                    &lt;div class="text-5xl text-yellow-300 animate-crown-drop drop-shadow-[0_0_20px_rgba(253,224,71,0.9)]"&gt;
+                        &lt;i class="fa-solid fa-crown"&gt;&lt;/i&gt;
+                    &lt;/div&gt;
+                `;
+            }
+
+            lvlOverlay.classList.remove('hidden');
+
+            setTimeout(() =&gt; {
+                lvlOverlay.classList.add('hidden');
+            }, 1800);
+        }
+
+        // --- 8. 메인 게임 루프 ---
+        function update(time = 0) {
+            frameId = null;
+            if (isGameOver || isPaused || !gameStarted) return;
+
+            const deltaTime = time - lastTime;
+            lastTime = time;
+
+            dropCounter += deltaTime;
+            if (dropCounter &gt; dropInterval) {
+                playerDrop();
+            }
+
+            draw();
+            queueFrame();
+        }
+
+        function updateUI() {
+            scoreEl.textContent = String(score).padStart(6, '0');
+            linesEl.textContent = lines;
+            levelEl.textContent = level;
+        }
+
+        function triggerGameOver() {
+            isGameOver = true;
+            mascotReact("sad", "괜찮아! 다시 함께 도전하자!", 0);
+            stopBGM();
+            soundEffects.gameOver();
+            saveHighScore(score, level);
+            
+            overlayTitleEl.textContent = 'GAME OVER';
+            overlayTitleEl.className = "text-2xl md:text-3xl font-black font-retro tracking-widest text-red-500 mb-2";
+            overlayMsgEl.textContent = `${playerName}님 최종 점수: ${score}점 (LV.${level})`;
+            startBtn.innerHTML = '&lt;i class="fa-solid fa-rotate-right"&gt;&lt;/i&gt; 다시 시작하기';
+            overlayEl.style.display = 'flex';
+        }
+
+        function startGame() {
+            stopLoop();
+            stopBGM();
+            document.getElementById("clear-fx").replaceChildren();
+            playerName = playerNameInput.value.trim() || "익명";
+            gamePlayerBadge.textContent = playerName;
+            if (playerNameInput.value.trim()) {
+                storage.setItem('hochani_player_name', playerName);
+            }
+
+            boardState = createMatrix(COLS, ROWS);
+            score = 0;
+            lines = 0;
+            level = 1;
+            dropInterval = 1000;
+            isGameOver = false;
+            isPaused = false;
+            gameStarted = true;
+            combo = 0;
+            dangerShown = false;
+            nextTypeId = 0;
+            nextMatrix = null;
+            mascotReact("happy", `${playerName}님, 출발!`);
+
+            overlayEl.style.display = 'none';
+
+            if (audioCtx &amp;&amp; audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() =&gt; {});
+            }
+
+            playerReset();
+            updateUI();
+            startBGM();
+            
+            lastTime = performance.now();
+            dropCounter = 0;
+            queueFrame();
+        }
+
+        // --- 9. 이벤트 리스너 연결 ---
+        document.addEventListener('keydown', event =&gt; {
+            if (isGameOver || !gameStarted) return;
+
+            if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') {
+                isPaused = !isPaused;
+                if (isPaused) {
+                    stopBGM();
+                    overlayTitleEl.textContent = 'PAUSED';
+                    overlayTitleEl.className = "text-2xl md:text-3xl font-black font-retro tracking-widest text-cyan-400 mb-2";
+                    overlayMsgEl.textContent = '게임을 일시정지했습니다.';
+                    startBtn.innerHTML = '&lt;i class="fa-solid fa-play"&gt;&lt;/i&gt; 계속 진행';
+                    overlayEl.style.display = 'flex';
+                } else {
+                    overlayEl.style.display = 'none';
+                    startBGM();
+                    lastTime = performance.now();
+                    queueFrame();
+                }
+                return;
+            }
+
+            if (isPaused) return;
+
+            switch (event.key) {
+                case 'ArrowLeft': playerMove(-1); break;
+                case 'ArrowRight': playerMove(1); break;
+                case 'ArrowDown': playerDrop(); break;
+                case 'ArrowUp': playerRotate(); break;
+                case ' ': event.preventDefault(); playerHardDrop(); break;
+            }
+            draw();
+        });
+
+        // 보드 터치 드래그 및 탭 회전 이벤트
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchMoved = false;
+
+        boardEl.addEventListener('touchstart', e =&gt; {
+            if (!gameStarted || isPaused || isGameOver) return;
+            touchMoved = false;
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        boardEl.addEventListener('touchmove', e =&gt; {
+            if (!gameStarted || isPaused || isGameOver) return;
+            const diffX = e.touches[0].clientX - touchStartX;
+            if (Math.abs(diffX) &gt; 28) {
+                touchMoved = true;
+                playerMove(diffX &gt; 0 ? 1 : -1);
+                touchStartX = e.touches[0].clientX;
+                draw();
+            }
+        }, { passive: true });
+
+        boardEl.addEventListener('touchend', e =&gt; {
+            if (!gameStarted || isPaused || isGameOver) return;
+            const diffX = Math.abs(e.changedTouches[0].clientX - touchStartX);
+            const diffY = Math.abs(e.changedTouches[0].clientY - touchStartY);
+            if (!touchMoved &amp;&amp; diffX &lt; 10 &amp;&amp; diffY &lt; 10) { // 탭한 경우 회전
+                playerRotate();
+                draw();
+            }
+        });
+
+        // 모바일 버튼 컨트롤러
+        document.getElementById('ctrl-left').addEventListener('click', () =&gt; { if (gameStarted &amp;&amp; !isPaused &amp;&amp; !isGameOver) { playerMove(-1); draw(); } });
+        document.getElementById('ctrl-right').addEventListener('click', () =&gt; { if (gameStarted &amp;&amp; !isPaused &amp;&amp; !isGameOver) { playerMove(1); draw(); } });
+        document.getElementById('ctrl-down').addEventListener('click', () =&gt; { if (gameStarted &amp;&amp; !isPaused &amp;&amp; !isGameOver) { playerDrop(); draw(); } });
+        document.getElementById('ctrl-rotate').addEventListener('click', () =&gt; { if (gameStarted &amp;&amp; !isPaused &amp;&amp; !isGameOver) { playerRotate(); draw(); } });
+        document.getElementById('ctrl-drop').addEventListener('click', () =&gt; { if (gameStarted &amp;&amp; !isPaused &amp;&amp; !isGameOver) { playerHardDrop(); draw(); } });
+
+        // 네비게이션 버튼들
+        document.getElementById('btn-start-game').addEventListener('click', () =&gt; { showScreen('game'); startGame(); });
+        document.getElementById('btn-show-how').addEventListener('click', () =&gt; showScreen('how'));
+        document.getElementById('btn-show-rank').addEventListener('click', () =&gt; showScreen('rank'));
+        document.getElementById('btn-how-back').addEventListener('click', () =&gt; showScreen('menu'));
+        document.getElementById('btn-rank-back').addEventListener('click', () =&gt; showScreen('menu'));
+
+        document.getElementById('btn-game-home').addEventListener('click', () =&gt; {
+            isPaused = true;
+            stopBGM();
+            showScreen('menu');
+        });
+
+        document.getElementById('overlay-menu-btn').addEventListener('click', () =&gt; showScreen('menu'));
+
+        document.getElementById('btn-reset-rank').addEventListener('click', () =&gt; {
+            storage.removeItem('hochani_tetris_scores_v2');
+            updateRankListUI();
+            updateBestScoreMenuUI();
+        });
+
+        // 사운드 토글
+        document.getElementById('sound-toggle').addEventListener('click', () =&gt; {
+            soundEnabled = !soundEnabled;
+            const soundIcon = document.getElementById('sound-icon');
+            const soundText = document.getElementById('sound-text');
+            if (soundEnabled) {
+                soundIcon.className = "fa-solid fa-volume-high text-cyan-400 text-xs";
+                soundText.textContent = "BGM ON";
+                startBGM();
+            } else {
+                soundIcon.className = "fa-solid fa-volume-xmark text-gray-500 text-xs";
+                soundText.textContent = "BGM OFF";
+                stopBGM();
+            }
+        });
+
+        document.getElementById('pause-btn').addEventListener('click', () =&gt; {
+            if (!gameStarted || isGameOver) return;
+            isPaused = !isPaused;
+            if (isPaused) {
+                stopBGM();
+                overlayTitleEl.textContent = 'PAUSED';
+                overlayTitleEl.className = "text-2xl md:text-3xl font-black font-retro tracking-widest text-cyan-400 mb-2";
+                overlayMsgEl.textContent = '게임을 일시정지했습니다.';
+                startBtn.innerHTML = '&lt;i class="fa-solid fa-play"&gt;&lt;/i&gt; 계속 진행';
+                overlayEl.style.display = 'flex';
+            } else {
+                overlayEl.style.display = 'none';
+                startBGM();
+                lastTime = performance.now();
+                queueFrame();
+            }
+        });
+
+        startBtn.addEventListener('click', () =&gt; {
+            if (isPaused) {
+                isPaused = false;
+                overlayEl.style.display = 'none';
+                startBGM();
+                lastTime = performance.now();
+                queueFrame();
+            } else {
+                startGame();
+            }
+        });
+
+        window.onload = function() {
+            updateCustomVh();
+            boardState = createMatrix(COLS, ROWS);
+            draw();
+
+            // 저장된 이름 불러오기
+            const savedName = storage.getItem('hochani_player_name');
+            if (savedName) playerNameInput.value = savedName;
+
+            showScreen('menu');
+        };
+    &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</textarea>
 </body>
 </html>
